@@ -7,6 +7,22 @@ require 'tmpdir'
 require_relative 'test_helper'
 
 class ReaderTest < Minitest::Test
+  class StringIOWithReadLimit < StringIO
+    attr_reader :read_lengths
+
+    def initialize(limit, string = String.new, mode = 'rb+')
+      super(string, mode)
+      @limit = limit
+      @read_lengths = []
+    end
+
+    def read(length = nil, buffer = nil)
+      @read_lengths << length
+      length = @limit if length && length > @limit
+      super(length, buffer)
+    end
+  end
+
   class StringIOWithSeekCount < StringIO
     def seek_count
       instance_variable_defined?(:@seek_count) ? @seek_count : 0
@@ -238,6 +254,30 @@ class ReaderTest < Minitest::Test
     result = Bzip2::FFI::Reader.read(fixture_path('lorem-first-structure-4096-bytes.txt.bz2'))
     expected = File.open(fixture_path('lorem.txt'), 'rb') {|f| f.read }
     assert_equal(expected, result)
+  end
+
+  def test_handles_short_read
+    # Test that Reader can handle reads from the underlying IO returning fewer
+    # bytes than requested.
+
+    read_limit = 512 # Must be less than Reader::READ_BUFFER_SIZE.
+    read_limited = StringIOWithReadLimit.new(read_limit)
+
+    File.open(fixture_path('compressed.bz2'), 'rb') do |file|
+      IO.copy_stream(file, read_limited)
+    end
+
+    read_limited.seek(0)
+
+    Bzip2::FFI::Reader.open(read_limited) do |reader|
+      compare_fixture(reader, 'moon.tiff', 4096)
+    end
+
+    # Fail if reads issued to the underlying stream used a length smaller than
+    # read_limit (i.e. the test isn't actually testing the condition).
+    read_lengths = read_limited.read_lengths
+    assert_operator(1, :<, read_lengths.length, 'Expected more than one read from read_limited')
+    refute(read_lengths.any? { |l| !l || l <= read_limit }, "Expected reads from read_limited to have length > #{read_limit}")
   end
 
   def test_close_mid_read

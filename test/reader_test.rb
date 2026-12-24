@@ -374,6 +374,12 @@ class ReaderTest < Minitest::Test
     end
   end
 
+  def test_read_with_negative_length
+    Bzip2::FFI::Reader.open(fixture_path('compressed.bz2')) do |reader|
+      assert_raises(ArgumentError) { reader.read(-1) }
+    end
+  end
+
   def test_close_returns_nil
     reader = Bzip2::FFI::Reader.new(StringIO.new)
     assert_nil(reader.close)

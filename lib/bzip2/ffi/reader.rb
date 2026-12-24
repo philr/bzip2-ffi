@@ -308,7 +308,7 @@ module Bzip2
         end
 
         if length
-          raise ArgumentError 'length must be a non-negative integer or nil' if length < 0
+          raise ArgumentError, 'length must be a non-negative integer or nil' if length < 0
 
           if length == 0
             check_closed

@@ -7,6 +7,12 @@ require 'tmpdir'
 require_relative 'test_helper'
 
 class ReaderTest < Minitest::Test
+  class ShortReadIO < StringIO
+    def read(length)
+      super([length, 7].min)
+    end
+  end
+
   class StringIOWithSeekCount < StringIO
     def seek_count
       instance_variable_defined?(:@seek_count) ? @seek_count : 0
@@ -238,6 +244,30 @@ class ReaderTest < Minitest::Test
     result = Bzip2::FFI::Reader.read(fixture_path('lorem-first-structure-4096-bytes.txt.bz2'))
     expected = File.open(fixture_path('lorem.txt'), 'rb') {|f| f.read }
     assert_equal(expected, result)
+  end
+
+  def test_short_reads_across_multiple_structures
+    input = ShortReadIO.new(File.binread(fixture_path('two_structures.bz2')))
+    expected = Bzip2::FFI::Reader.read(fixture_path('two_structures.bz2'))
+
+    Bzip2::FFI::Reader.open(input) do |reader|
+      assert_equal(expected, reader.read(10) + reader.read)
+      assert_equal(expected.bytesize, reader.tell)
+      assert(reader.eof?)
+    end
+  end
+
+  def test_short_reads_first_only
+    input = ShortReadIO.new(File.binread(fixture_path('two_structures.bz2')))
+    Bzip2::FFI::Reader.open(input, first_only: true) do |reader|
+      assert_equal(55, reader.read.bytesize)
+    end
+    assert_equal('BZh', input.read(3))
+  end
+
+  def test_truncated_input_with_short_reads
+    input = ShortReadIO.new(File.binread(fixture_path('compressed.bz2'), 30))
+    assert_raises(Bzip2::FFI::Error::UnexpectedEofError) { Bzip2::FFI::Reader.read(input) }
   end
 
   def test_close_mid_read

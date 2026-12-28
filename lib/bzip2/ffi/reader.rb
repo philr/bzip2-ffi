@@ -391,9 +391,9 @@ module Bzip2
             if s[:avail_in] == 0 && !@in_eof
               bytes = io.read(READ_BUFFER_SIZE)
 
+              # An IO-like source may return a short chunk before EOF.
               if bytes && bytes.bytesize > 0
                 @in_pos += bytes.bytesize
-                @in_eof = bytes.bytesize < READ_BUFFER_SIZE
                 @in_buffer = ::FFI::MemoryPointer.new(1, bytes.bytesize)
                 @in_buffer.write_bytes(bytes)
                 s[:next_in] = @in_buffer

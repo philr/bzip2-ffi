@@ -1,5 +1,13 @@
 # Changes
 
+## Version 1.2.0 - 31-Dec-2026
+
+* Added support for reading from `IO`-like streams where `#read` returns partial
+  (short) results. #7.
+* Fixed `Bzip2::FFI::Reader#read` raising `NoMethodError` instead of
+  `ArgumentError` for negative `length` values.
+
+
 ## Version 1.1.1 - 8-Jul-2023
 
 * Added `Bzip2::FFI::Reader#tell`, returning the number of decompressed bytes
